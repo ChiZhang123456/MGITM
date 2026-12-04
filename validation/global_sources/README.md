@@ -1,0 +1,9 @@
+# Frozen three-dimensional source step
+
+The archive contains one physical column from each of four MPI ranks of the original 16 × 8 × 120 run. The first source update starts at 2017-11-21 00:00:00 UTC with a 4.5841926081 s time step. The sites combine 56.25° E and 236.25° E with 56.25° S and 33.75° N. For each site the capture records the state after vertical transport, before `calc_GITM_sources`, and the outputs of `add_sources` before horizontal transport.
+
+Run `julia --project=. validation/global_sources/compare.jl` at the package root. The checks cover all 120 levels, ten photoionization and six photodissociation channels, EUV and lower-atmosphere heating, conductive and viscous increments, temperatures, composition, velocities and the accumulated NO emission. The binary archive contains diagnostic inputs and outputs only. Native model integrations read `data/`.
+
+Fortran initializes the NO output to zero, adds the rate of reaction 53 in photons cm⁻³ s⁻¹ times the chemical step duration, and writes the accumulator. The 3DALL header labels this field as a rate. Its implemented units are photons cm⁻³ accumulated since initialization. The native source context exposes both the instantaneous rate and the accumulated value. [Reaction and accumulation](https://github.com/dpawlows/MGITM/blob/278544ca392c4498e0c195765399ea4fde77b1a5/src/calc_chemistry.Mars.f90), [3DALL output](https://github.com/dpawlows/MGITM/blob/278544ca392c4498e0c195765399ea4fde77b1a5/src/output_common.f90)
+
+To regenerate the four files using the compiled global Fortran model, run `python3 validation/global_sources/capture.py /path/to/MGITM /path/to/new-capture` in Linux. The script adds stream writes in a separately linked executable, starts the original four-rank integration, and writes `run/source_0.bin` through `run/source_3.bin`.

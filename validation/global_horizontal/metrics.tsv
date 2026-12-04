@@ -1,0 +1,11 @@
+step	field	max_abs	max_relative_nonzero	max_scaled	halo_max_scaled
+1	rho	0	0	0	0
+1	normalized_temperature	0	0	0	0
+1	velocity	2.77555756156e-17	4.70647455904e-15	2.77555756156e-17	0
+1	neutral_density	1.49011611938e-08	7.04475554813e-16	7.04475554813e-16	0
+1	species_w	0	0	0	0
+28	rho	0	0	0	0
+28	normalized_temperature	0	0	0	0
+28	velocity	2.22044604925e-16	2.21996509796e-16	2.21996509796e-16	0
+28	neutral_density	5.96046447754e-08	2.12742619419e-16	2.12742619419e-16	0
+28	species_w	0	0	0	0

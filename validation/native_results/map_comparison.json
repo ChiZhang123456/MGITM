@@ -1,0 +1,21 @@
+{
+  "columns": 128,
+  "levels": 120,
+  "fields": 52,
+  "final_points": 798720,
+  "final_field_failures": [],
+  "final_failed_points": 0,
+  "sample_columns": 6,
+  "sample_frames": 5,
+  "sample_field_site_failures": [],
+  "sample_failed_points": 0,
+  "hot_oxygen_worst_site": {
+    "lon_deg_e": 101.25,
+    "lat_deg_n": -78.75,
+    "fortran_m2_s": 34295237702753.41,
+    "julia_m2_s": 34295237710889.305,
+    "relative_difference": 2.372310290357546e-10,
+    "sza_delta_deg": 0.0
+  },
+  "hot_oxygen_max_abs_rel": 2.372310290357546e-10
+}

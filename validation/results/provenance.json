@@ -1,0 +1,18 @@
+{
+  "input_sha256": {
+    "UAM.in": "7986fa433fc553f29ffc8702d374085c8945760be7ef1322e38a5c9728c2735e",
+    "UA/DataIn/fismdaily.dat": "9246f36921490c457f6cc43063f8789b455e65677eb99881470c17f877d43509",
+    "UA/DataIn/NewMarsAtm_2p5km.txt": "163386c124eb9ba22df2afd64add1c719aeb4c80843851691549992c29867f42",
+    "UA/DataIn/MarsInitialIonosphere.txt": "8bd04de373e416c4cc4d6a6bcf6a04ac7fd43109086fb17535b547ff58d85ca6",
+    "UA/DataIn/ALBEDO_ASCII": "84f505d8c0effbe9fe9badd1190faafb4c10429c1fa44ae674ad9d2aaf18d710",
+    "UA/DataIn/THERMAL_ASCII": "f5004934e169f6ad20fd07c91420da6ac60d9d7b97d5ac7c58949653a37f9c2a"
+  },
+  "julia": "julia version 1.12.6",
+  "fortran": "GNU Fortran (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "mpi": "mpifort: Open MPI 5.0.10 (Language: Fortran)",
+  "commits": {
+    "MGITM": "278544ca392c4498e0c195765399ea4fde77b1a5",
+    "share": "b52aecd904e8dfde9a71c8a134bd23a6dbff4157",
+    "util": "5cd97c1cb49922639b337518fd26a7e73a297dd6"
+  }
+}

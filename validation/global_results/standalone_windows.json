@@ -1,0 +1,25 @@
+{
+  "platform": "Windows-10-10.0.26300-SP0",
+  "julia": "Julia 1.12.6, 8 threads",
+  "threads": 8,
+  "package_contents": [
+    "Project.toml",
+    "src/",
+    "data/"
+  ],
+  "package_dependencies": "Julia standard library",
+  "julia_path": "runtime bin only",
+  "fresh_depot": true,
+  "package_offline": true,
+  "wall_s_including_startup": 21.447,
+  "steps": 28,
+  "frames": 2,
+  "max_absolute_step_difference_s": 1.3322676295501878e-14,
+  "compared_values": 1351680,
+  "passed_fields": 44,
+  "failed_points": 0,
+  "uam_sha256": "6f29c65e25cbc3f0e8b26ae8e9d85253c1217f7d180250d6c553ac5ba2be9a41",
+  "original_state_sha256": "0234126c54746205a371a58070e12e44bd5fe4c8872bf83ef667de3fc130a3d3",
+  "standalone_output_sha256": "3b10f966192077a7f8095958ce0144fc68328c01ff795b8daefcced0d3894787",
+  "identical_to_workspace_native_binary": true
+}

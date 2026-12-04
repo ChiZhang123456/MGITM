@@ -1,0 +1,7 @@
+/build/
+/runs/
+/Manifest.toml
+__pycache__/
+*.mod
+*.o
+*.exe

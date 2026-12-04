@@ -1,0 +1,11 @@
+field	max_abs	max_relative
+altitude_m	0	0
+rho_kg_m3	1.1492543e-17	7.24186031e-15
+neutral_m3	155189248	7.35073788e-15
+Tn_K	8.52651283e-14	5.0156047e-16
+velocity_m_s	0	0
+species_w_m_s	0	0
+ions_m3	0	0
+Te_K	4.54747351e-13	4.42883699e-16
+Ti_K	2.84217094e-14	1.67186526e-16
+ion_velocity_m_s	0	0

@@ -1,0 +1,1 @@
+(sources = 28, vertical = 28, chemistry = 3360, conduction = 84, euv = 2, eddy = 29, gravity_wave = 28, oxygen_cooling = 28, timesteps = 28, fism = 34, rates = 3125, mixture = 29, lower_radiation = 1, nlte = 28, nlte_populations = 56, cold_start = 25, season = 29, solar_geometry = 34, nlte_coefficients = 56, nlte_band_heating = 56, nlte_optics = 252)

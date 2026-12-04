@@ -1,0 +1,17 @@
+name = "MGITM"
+authors = ["Chi Zhang"]
+uuid = "b287395e-827a-4bf9-aa74-3a5b3ab47910"
+version = "0.1.0"
+
+[deps]
+Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+
+[compat]
+julia = "1.10"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

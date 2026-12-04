@@ -1,0 +1,16 @@
+* text=auto eol=lf
+*.npz binary
+*.bin binary
+*.gz binary
+*.png binary
+*.log -text
+reference/*/UAM.in -text
+reference/*/log*.dat -text
+reference/UPSTREAM_COPYRIGHT.txt -text
+reference/UPSTREAM_LICENSE.txt -text
+data/initialization/* -text
+data/initialization/*.md text eol=lf
+data/cases/*.in -text
+data/physical_inputs/*.dat -text
+data/physical_inputs/*_ASCII_* -text
+data/physical_inputs/nlte/*.dat -text

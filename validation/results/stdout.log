@@ -1,0 +1,34 @@
+ Reading in the Mars_input.txt
+Solar flux at 1AU = 1355.00 W/M^2
+ > Reading Inputs
+ init_msis
+Writing Output files (1DALL) at iStep :       1 2017 11 21  0  0  0
+iStep      4, Time : 000013, RealTime :       0.05 min, Projected :       0.43
+iStep      6, Time : 000021, RealTime :       0.05 min, Projected :       0.24
+iStep      8, Time : 000030, RealTime :       0.05 min, Projected :       0.16
+Writing Output files (1DALL) at iStep :       8 2017 11 21  0  0 30
+iStep     11, Time : 000043, RealTime :       0.06 min, Projected :       0.10
+iStep     13, Time : 000052, RealTime :       0.06 min, Projected :       0.07
+iStep     15, Time : 000100, RealTime :       0.06 min, Projected :       0.06
+Writing Output files (1DALL) at iStep :      15 2017 11 21  0  1  0
+iStep     18, Time : 000113, RealTime :       0.06 min, Projected :       0.04
+iStep     20, Time : 000122, RealTime :       0.06 min, Projected :       0.03
+iStep     22, Time : 000130, RealTime :       0.06 min, Projected :       0.02
+Writing Output files (1DALL) at iStep :      22 2017 11 21  0  1 30
+iStep     25, Time : 000143, RealTime :       0.06 min, Projected :       0.01
+iStep     27, Time : 000152, RealTime :       0.06 min, Projected :       0.00
+iStep     29, Time : 000200, RealTime :       0.06 min, Projected :       0.00
+Writing Output files (1DALL) at iStep :      29 2017 11 21  0  2  0
+Writing Output files (1DALL) at iStep :      29 2017 11 21  0  2  0
+-> GITM                      took     3.6 seconds to complete
+--> initialize               took     0.8 seconds to complete
+---> init_b0                 took     0.0 seconds to complete
+---> calc_rates              took     0.9 seconds to complete
+--> new_euv                  took     0.1 seconds to complete
+--> chapman_integrals        took     0.0 seconds to complete
+--> euv_ionization_heat      took     0.0 seconds to complete
+--> conduction               took     0.0 seconds to complete
+--> Ion Forcing              took     0.0 seconds to complete
+--> calc_planet_sources      took     0.3 seconds to complete
+---> calc_chemistry          took     0.1 seconds to complete
+--> check_stop               took     0.0 seconds to complete
