@@ -29,45 +29,34 @@ function _horizontal_geometry(lon,lat,radius)
     (;radius,slat,clat,tlat,dxf,dyf,dxc,dyc)
 end
 
-function _horizontal_blocks(columns)
+function _horizontal_blocks(columns,block_counts=(2,2))
     nlon,nlat=size(columns)
-    iseven(nlon) && iseven(nlat) || error("The four-block global grid requires even dimensions")
-    nx,ny=nlon÷2,nlat÷2
+    bx,by=block_counts
+    iseven(nlon) && iszero(nlon%bx) && iszero(nlat%by) || error("Invalid spherical block decomposition")
+    nx,ny=nlon÷bx,nlat÷by
     nx>=2 && ny>=2 || error("Each logical block must contain at least two cells per direction")
     levels=first(columns).physical
     [begin
         # AB_SPH_get_xyztp builds these coordinates by repeated addition from
         # the first ghost center in each rank, including beyond the poles and seam.
-        dlon=Float64(π)/nx
-        dlat=0.5/ny
-        x=(xoff÷nx)*π+0.5*dlon-2*dlon
-        y=(yoff÷ny)*0.5+0.5*dlat-2*dlat
-        lon=Vector{Float64}(undef,nx+4)
-        lat=Vector{Float64}(undef,ny+4)
-        for i in eachindex(lon)
-            lon[i]=x
-            x+=dlon
-        end
-        for j in eachindex(lat)
-            lat[j]=y*π-π/2
-            y+=dlat
-        end
+        lon=global_block_axis(xoff÷nx,nx,2π/bx)
+        lat=[y*π-π/2 for y in global_block_axis(yoff÷ny,ny,1.0/by)]
         mapping=[global_halo_index(xoff+i,yoff+j,nlon,nlat) for i in -1:nx+2, j in -1:ny+2]
         metric=[_horizontal_geometry(lon,lat,first(columns).radius[k]) for k in levels]
         (;xoff,yoff,mapping,metric,nx,ny)
-    end for xoff in (0,nx), yoff in (0,ny)]
+    end for xoff in 0:nx:nlon-1, yoff in 0:ny:nlat-1]
 end
 
 """Compute beginning-of-step horizontal characteristic speeds and the global acoustic CFL bound.
 
 Pass the preceding step's cache in `previous` to retain pre-exchange halo winds.
-The four logical blocks use separate limiters at their boundaries as in the MPI model.
+The logical blocks use separate limiters at their boundaries as in the MPI model.
 """
-function global_horizontal_speeds(columns; cfl=0.7,previous=nothing)
+function global_horizontal_speeds(columns; cfl=0.7,previous=nothing,block_counts=(2,2))
     levels=first(columns).physical
     dims=(size(columns)...,length(levels))
     east,north=zeros(dims),zeros(dims)
-    blocks=isnothing(previous) ? _horizontal_blocks(columns) : previous.blocks
+    blocks=isnothing(previous) ? _horizontal_blocks(columns,block_counts) : previous.blocks
     exchanged_east=isnothing(previous) ? zeros(dims) : previous.exchanged_east
     exchanged_north=isnothing(previous) ? zeros(dims) : previous.exchanged_north
     dt=Inf
@@ -185,7 +174,7 @@ function global_horizontal!(columns,dt,speeds)
     levels=first(columns).physical
     Threads.@threads for a in eachindex(levels)
         k=levels[a]
-        # All four rectangles must read the same start-of-substep physical state and halos.
+        # Every block must read the same start-of-substep physical state and halos.
         packed=map(b->_horizontal_pack(columns,b,k,a,speeds),speeds.blocks)
         for (b,(q,gamma,east,north)) in zip(speeds.blocks,packed)
             result=Array{Float64}(undef,b.nx,b.ny,21)

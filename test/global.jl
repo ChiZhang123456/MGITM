@@ -20,3 +20,14 @@
     @test value("sza_deg")≈46.7587635724 atol=1e-8
     @test value("NO_emission")≈2.00475272833 rtol=1e-5
 end
+
+@testset "six-block spherical grid" begin
+    @test MGITM.global_halo_index(30,0,30,15)==(15,1,-1)
+    @test MGITM.global_halo_index(1,17,30,15)==(16,14,-1)
+    @test MGITM.global_halo_index(31,8,30,15)==(1,8,1)
+    lat=[(y*180)-90 for b in 0:2 for y in MGITM.global_block_axis(b,5,1/3)[3:end-2]]
+    @test maximum(abs,lat .- (-84.:12.:84.)) <= 5e-14
+    lon=[rad2deg(x) for b in 0:1 for x in MGITM.global_block_axis(b,15,Float64(π))[3:end-2]]
+    @test maximum(abs,lon .- (6.:12.:354.)) <= 2e-13
+    @test_throws ArgumentError run_global(; block_cells=(8,1))
+end

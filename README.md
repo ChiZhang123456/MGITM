@@ -1,6 +1,6 @@
 # MGITM.jl
 
-MGITM.jl 是火星全球电离层与热层模型（Mars Global Ionosphere Thermosphere Model，M-GITM）的 Julia 实现。它从火星中性大气和电离层剖面冷启动，用太阳光谱驱动光化学和加热，计算各成分密度、温度与风场。可以运行单根大气柱，也可以运行具有球面水平输运的 16 × 8 × 120 全球网格。两个求解器都能在 Windows 原生 Julia 中运行，只依赖 Julia 标准库。
+MGITM.jl 是火星全球电离层与热层模型（Mars Global Ionosphere Thermosphere Model，M-GITM）的 Julia 实现。它从火星中性大气和电离层剖面冷启动，用太阳光谱驱动光化学和加热，计算各成分密度、温度与风场。可运行单根大气柱或具有球面水平输运的全球模型，全球网格间距可在配置文件中设置。两个求解器都能在 Windows 原生 Julia 中运行，只依赖 Julia 标准库。
 
 | 想了解什么 | 从哪里开始 |
 | --- | --- |
@@ -11,12 +11,14 @@ MGITM.jl 是火星全球电离层与热层模型（Mars Global Ionosphere Thermo
 
 ## 安装与运行
 
+全球配置文件的默认设置为 30 × 15 × 120、一个火星日。可以按经纬度和高度间距定义网格，按 UTC、太阳黄经、近日点或远日点选择起始时刻，并指定模拟时长及太阳活动水平。在仓库根目录先运行 `julia --project=. examples/run_global.jl --check MGITM.cfg` 预览参数，再运行 `julia --project=. --threads=12 examples/run_global.jl MGITM.cfg runs/config/global.bin`。[MGITM.cfg](MGITM.cfg) · [参数说明](docs/INPUTS.md)
+
 在 Julia 的 REPL 中安装固定版本。私有仓库需要当前 Git 凭据有读取权限。已在 Windows、Julia 1.12.6 下验证。包声明的最低兼容版本为 Julia 1.10。
 
 ```julia
 ENV["JULIA_PKG_USE_CLI_GIT"] = "true"   # 使用本机已获仓库访问权的 Git 凭据
 using Pkg
-Pkg.add(url="https://github.com/ChiZhang123456/MGITM.git", rev="v0.1.0")
+Pkg.add(url="https://github.com/ChiZhang123456/MGITM.git", rev="v0.2.0")
 using MGITM
 ```
 
@@ -71,6 +73,10 @@ python examples/plot_global_composition.py
 ![148.75 km 高度处的 Fortran 和 Julia 全球 O₂⁺ 数密度，以及相对差异](examples/figures/global_o2plus_map.png)
 
 昼侧和夜侧各自按网格面积加权平均，剖面覆盖全部 120 层。[七种离子与电子的高度剖面](examples/figures/global_ion_profiles.png) · [十二种中性成分的高度剖面](examples/figures/global_neutral_profiles.png) · [绘图数值](validation/global_results/composition_profiles.tsv)
+
+### 30 × 15 × 120 全球模型的一个火星日
+
+两版从同一 UTC 和物理输入冷启动，经过 19,023 步到达 2017-11-22 00:39:35 UTC。末帧在 148.75 和 198.75 km 的 O 数密度最大逐格相对差分别为 0.0304% 和 0.0439%，CO₂ 分别为 0.0806% 和 0.1128%。检查全部 120 层，O 的最大相对差为 12.48%，位于 38.75 km、18°E、60°S。[O 全球图](examples/figures/sol30_neutral_o.png) · [CO₂ 全球图](examples/figures/sol30_neutral_co2.png) · [末帧地图统计](validation/sol30/neutral_summary.tsv) · [首末帧逐字段比较](validation/sol30/fields.tsv)
 
 ## 来源
 

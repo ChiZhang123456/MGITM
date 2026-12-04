@@ -1,11 +1,12 @@
 name = "MGITM"
 authors = ["Chi Zhang"]
 uuid = "b287395e-827a-4bf9-aa74-3a5b3ab47910"
-version = "0.1.0"
+version = "0.2.0"
 
 [deps]
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [compat]
 julia = "1.10"

@@ -72,3 +72,6 @@ end
 
 include("native_column.jl")
 include("global.jl")
+include("config_epoch.jl")
+include("config_solar.jl")
+include("global_config.jl")
