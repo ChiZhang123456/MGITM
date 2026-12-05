@@ -67,6 +67,7 @@ function _run_global(uam,cfg,block_counts,block_cells; nalt=120,tables=nothing,o
     isnothing(tables) && (tables=native_tables())
     columns=global_columns(uam;nlon,nlat,nalt,block_counts)
     sources=global_sources_context(columns)
+    vertical_work=[native_vertical_workspace(first(columns)) for _ in 1:min(Threads.nthreads(),length(columns))]
     t=0.
     stamp=cfg.start
     epoch=DateTime(1965)
@@ -84,7 +85,7 @@ function _run_global(uam,cfg,block_counts,block_cells; nalt=120,tables=nothing,o
         speeds=global_horizontal_speeds(columns;cfl=cfg.cfl,previous=speeds,block_counts)
         dt=min(prepared.dt,speeds.dt)
         isfinite(dt) && dt>0 || error("invalid global timestep at $stamp")
-        global_vertical_advance!(columns,dt,prepared)
+        global_vertical_advance!(columns,dt,prepared,vertical_work)
         global_sources!(columns,sources,tables,cfg,stamp,t,dt,season)
         season=column_season(utc_parts(stamp))
         # advance_horizontal_all calls calc_rates again after exchanging halo values.

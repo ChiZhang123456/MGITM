@@ -12,6 +12,46 @@ struct VerticalState{T<:AbstractFloat}
     species_w::Matrix{T}
 end
 
+# Work buffers are owned by one column solver at a time.
+struct VerticalWorkspace{T<:AbstractFloat}
+    original::VerticalState{T}
+    weighted::VerticalState{T}
+    next::VerticalState{T}
+    ns::Matrix{T}
+    rho::Vector{T}
+    dz::Vector{T}
+    slope::Vector{T}
+    left::Vector{T}
+    right::Vector{T}
+    flux::Vector{T}
+    gradient::Matrix{T}
+    diffusion::Matrix{T}
+    mass_gradient::Matrix{T}
+    logfraction::Matrix{T}
+    total_density::Matrix{T}
+    friction_matrix::Matrix{T}
+    friction_scale::Vector{T}
+    friction_pivots::Vector{Int}
+end
+
+function VerticalState(::Type{T}, h, nion) where T<:AbstractFloat
+    return VerticalState(Vector{T}(undef,h), Matrix{T}(undef,h,8),
+        Matrix{T}(undef,h,3), Vector{T}(undef,h), Matrix{T}(undef,h,nion),
+        Matrix{T}(undef,h,3), Matrix{T}(undef,h,8))
+end
+
+function VerticalWorkspace(::Type{T}, h, nion) where T<:AbstractFloat
+    n = h - 4
+    # Derivative slots hold temperature, three wind components, and two
+    # reusable columns for whichever neutral or ion is being advanced.
+    return VerticalWorkspace(VerticalState(T,h,nion), VerticalState(T,h,nion),
+        VerticalState(T,h,nion), Matrix{T}(undef,h,8), Vector{T}(undef,h),
+        Vector{T}(undef,h-1), Vector{T}(undef,n+2), Vector{T}(undef,n+1),
+        Vector{T}(undef,n+1), Vector{T}(undef,n+1), Matrix{T}(undef,n,6),
+        Matrix{T}(undef,n,6), Matrix{T}(undef,n,8), Matrix{T}(undef,h,8),
+        Matrix{T}(undef,h,1), Matrix{T}(undef,8,8), Vector{T}(undef,8), Vector{Int}(undef,8))
+end
+
 struct VerticalMetrics{T<:AbstractFloat}
     mass::Vector{T}
     altitude::Vector{T}
@@ -104,8 +144,10 @@ function vertical_boundaries!(s::VerticalState{T}, m::VerticalMetrics{T}) where 
     slope = s.logrho[top] - s.logrho[top-1]
     for j in top+1:top+2
         mirror = 2top + 1 - j
-        s.velocity[j,1:2] .= s.velocity[top,1:2]
-        s.ion_velocity[j,1:2] .= s.ion_velocity[top,1:2]
+        for direction in 1:2
+            s.velocity[j,direction] = s.velocity[top,direction]
+            s.ion_velocity[j,direction] = s.ion_velocity[top,direction]
+        end
         s.ion_velocity[j,3] = s.ion_velocity[mirror,3]
         s.velocity[j,3] = outflow ? s.velocity[top,3] : -s.velocity[mirror,3]
         s.temperature[j] = s.temperature[top]
@@ -130,10 +172,9 @@ function _mc_limiter(up, down, beta)
 end
 
 """Limited Rusanov gradient and diffusive divergence on the physical cells."""
-function vertical_rusanov(v, m::VerticalMetrics{T}) where T
+function vertical_rusanov!(grad, diffusive, v, m::VerticalMetrics{T}, work) where T
     n = length(m.width)
-    slope = similar(v, n+2)
-    dz = diff(m.altitude)
+    (; slope,dz,left,right,flux) = work
     for j in 2:n+3
         if j == 2 || j == n+3
             up = (v[j+1]-v[j]) / dz[j]
@@ -146,29 +187,30 @@ function vertical_rusanov(v, m::VerticalMetrics{T}) where T
         end
         slope[j-1] = _mc_limiter(up, down, m.beta)
     end
-    left, right = similar(v,n+1), similar(v,n+1)
-    flux = similar(v,n+1)
     for k in 1:n+1
         j = k+1
         left[k] = v[j] + T(0.5)*slope[k]*dz[j]
         right[k] = v[j+1] - T(0.5)*slope[k+1]*dz[j]
         flux[k] = T(0.5)*max(m.cmax[k],m.cmax[k+1])*(right[k]-left[k])
     end
-    grad = [T(0.5)*(left[k+1]+right[k+1]-left[k]-right[k])/m.width[k] for k in 1:n]
-    grad, diff(flux)./m.width
+    for k in 1:n
+        grad[k] = T(0.5)*(left[k+1]+right[k+1]-left[k]-right[k])/m.width[k]
+        diffusive[k] = (flux[k+1]-flux[k])/m.width[k]
+    end
+    return grad, diffusive
 end
 
-function _vertical_mass_fraction_gradient(s::VerticalState{T}, m, ns, rho) where T
+function _vertical_mass_fraction_gradient!(m, work)
     n = length(m.width)
-    grad = similar(ns, n, 8)
+    (; ns,rho,dz,logfraction,mass_gradient) = work
+    grad = mass_gradient
     if m.use_boqueho
         for sp in 1:8, k in 1:n
             grad[k,sp] = -m.gravity[k+2]*(1 - m.mean_mass[k]/m.mass[sp])
         end
         return grad
     end
-    logfraction = log.(ns .* transpose(m.mass) ./ rho)
-    dz = diff(m.altitude)
+    logfraction .= log.(ns .* transpose(m.mass) ./ rho)
     for k in 1:n
         h1,h2,h3,h4 = dz[k],dz[k+1],dz[k+2],dz[k+3]
         b,c,d = h2+h1, h3+h2+h1, h4+h3+h2+h1
@@ -208,10 +250,11 @@ const _DIFFEXP_MARS_COLS = [
 
 # Scaled-pivot elimination reproduces the ordering of the upstream friction solve.
 # The near-surface collision matrix is strongly conditioned by differences in density.
-function _friction_solve!(a::Matrix{T}, b::AbstractVector{T}) where T
+function _friction_solve!(a::Matrix{T}, b::AbstractVector{T}, scale, pivots) where T
     n = length(b)
-    scale = [inv(maximum(abs, view(a,i,:))) for i in 1:n]
-    pivots = Vector{Int}(undef,n)
+    for i in 1:n
+        scale[i] = inv(maximum(abs, view(a,i,:)))
+    end
     for j in 1:n
         pivot = j
         largest = zero(T)
@@ -260,10 +303,13 @@ function _friction_solve!(a::Matrix{T}, b::AbstractVector{T}) where T
     b
 end
 
-function _neutral_friction!(w, s::VerticalState{T}, m, dt, ns, rho) where T
-    grad = _vertical_mass_fraction_gradient(s, m, ns, rho)
-    matrix = Matrix{T}(undef,8,8)
-    nt = exp.(log.(vec(sum(ns; dims=2))))
+function _neutral_friction!(w, s::VerticalState{T}, m, dt, work) where T
+    grad = _vertical_mass_fraction_gradient!(m, work)
+    (; ns,friction_matrix,total_density,friction_scale,friction_pivots) = work
+    matrix = friction_matrix
+    sum!(total_density, ns)
+    nt = total_density
+    @. nt = exp(log(nt))
     for (k,z) in enumerate(3:size(w,1)-2)
         denscale = inv(nt[z])
         for i in 1:8
@@ -280,22 +326,28 @@ function _neutral_friction!(w, s::VerticalState{T}, m, dt, ns, rho) where T
             end
             matrix[i,i] = 1 + dt*rowsum
         end
-        _friction_solve!(matrix, view(w,z,:))
+        _friction_solve!(matrix, view(w,z,:), friction_scale, friction_pivots)
         for i in 1:8
             w[z,i] -= m.eddy[k]*grad[k,i]
         end
     end
 end
 
-function _vertical_stage(s::VerticalState{T}, m, dt) where T
-    next = deepcopy(s)
-    ns, rho = exp.(s.logns), exp.(s.logrho)
-    temp_grad, temp_diff = vertical_rusanov(s.temperature, m)
-    vel_deriv = [vertical_rusanov(view(s.velocity,:,i), m) for i in 1:3]
+function _vertical_stage!(s::VerticalState{T}, m, dt, work) where T
+    (; next,ns,rho,gradient,diffusion) = work
+    for field in _VERTICAL_EVOLVED
+        copyto!(getfield(next,field),getfield(s,field))
+    end
+    ns .= exp.(s.logns)
+    rho .= exp.(s.logrho)
+    temp_grad, temp_diff = @views vertical_rusanov!(gradient[:,1], diffusion[:,1], s.temperature, m, work)
+    @views for i in 1:3
+        vertical_rusanov!(gradient[:,i+1], diffusion[:,i+1], s.velocity[:,i], m, work)
+    end
     kb = T(1.3807e-23)
     for sp in axes(ns,2)
-        ngrad, ndiff = vertical_rusanov(view(s.logns,:,sp), m)
-        wgrad, wdiff = vertical_rusanov(view(s.species_w,:,sp), m)
+        ngrad, ndiff = @views vertical_rusanov!(gradient[:,5], diffusion[:,5], s.logns[:,sp], m, work)
+        wgrad, wdiff = @views vertical_rusanov!(gradient[:,6], diffusion[:,6], s.species_w[:,sp], m, work)
         for (k,z) in enumerate(3:length(rho)-2)
             w, temp = s.species_w[z,sp], s.temperature[z]
             invr = m.inv_radius[k]
@@ -315,10 +367,10 @@ function _vertical_stage(s::VerticalState{T}, m, dt) where T
         end
     end
     if m.use_friction
-        _neutral_friction!(next.species_w, s, m, dt, ns, rho)
+        _neutral_friction!(next.species_w, s, m, dt, work)
     end
     for sp in axes(s.logions,2)
-        grad, diffusive = vertical_rusanov(view(s.logions,:,sp), m)
+        grad, diffusive = @views vertical_rusanov!(gradient[:,5], diffusion[:,5], s.logions[:,sp], m, work)
         for (k,z) in enumerate(3:length(rho)-2)
             next.logions[z,sp] = s.logions[z,sp] - dt*(s.ion_velocity[z,3]*grad[k]) + dt*diffusive[k]
         end
@@ -326,7 +378,7 @@ function _vertical_stage(s::VerticalState{T}, m, dt) where T
     next.velocity[:,3] .= 0
     for (k,z) in enumerate(3:length(rho)-2)
         w = s.velocity[z,3]
-        div_w = vel_deriv[3][1][k] + 2*w*m.inv_radius[k]
+        div_w = gradient[k,4] + 2*w*m.inv_radius[k]
         newmass = zero(T)
         for sp in axes(ns,2)
             next.species_w[z,sp] = clamp(next.species_w[z,sp], -m.max_w, m.max_w)
@@ -335,13 +387,12 @@ function _vertical_stage(s::VerticalState{T}, m, dt) where T
         end
         next.logrho[z] = log(newmass)
         for i in 1:2
-            grad, diffusive = vel_deriv[i]
-            next.velocity[z,i] = s.velocity[z,i] - dt*w*grad[k] + dt*diffusive[k]
+            next.velocity[z,i] = s.velocity[z,i] - dt*w*gradient[k,i+1] + dt*diffusion[k,i+1]
         end
         heat = zero(T)
         if m.use_stress_heat
             nt = exp(log(sum(view(ns,z,:))))
-            east, north, up = (d[1][k] for d in vel_deriv)
+            east, north, up = gradient[k,2], gradient[k,3], gradient[k,4]
             heat = m.viscosity[k]*((m.gamma[k]-1)/(nt*kb) * (T(4)/3*up^2 + north^2 + east^2))
         end
         next.temperature[z] = s.temperature[z] - dt*(w*temp_grad[k] +
@@ -359,26 +410,34 @@ and four advected ion slots. The external full model only copies ion slots back
 when ion advection is enabled. Rates and grid metrics are fixed during the step.
 """
 function vertical_step!(state::VerticalState{T}, metrics::VerticalMetrics{T}, dt::T) where T
+    work = VerticalWorkspace(T, length(state.temperature), size(state.logions,2))
+    return vertical_step!(state, metrics, dt, work)
+end
+
+function vertical_step!(state::VerticalState{T}, metrics::VerticalMetrics{T}, dt::T,
+                        work::VerticalWorkspace{T}) where T
     vertical_boundaries!(state,metrics)
-    original = deepcopy(state)
-    weighted = deepcopy(state)
+    (; original,weighted,dz) = work
+    for j in eachindex(dz)
+        dz[j] = metrics.altitude[j+1] - metrics.altitude[j]
+    end
     for field in _VERTICAL_EVOLVED
+        copyto!(getfield(original,field),getfield(state,field))
         fill!(getfield(weighted,field),zero(T))
     end
     for stage in 1:4
-        next = _vertical_stage(state,metrics,dt)
+        next = _vertical_stage!(state,metrics,dt,work)
         weight = stage in (2,3) ? T(2) : one(T)
         for field in _VERTICAL_EVOLVED
             data = getfield(state,field)
             accum = getfield(weighted,field)
             anchor = getfield(original,field)
-            delta = getfield(next,field) .- data
-            @. accum += weight*delta
-            if stage == 4
-                @. data = anchor + (one(T)/6)*accum
-            else
-                fraction = stage == 3 ? one(T) : T(0.5)
-                @. data = anchor + fraction*delta
+            advanced = getfield(next,field)
+            fraction = stage == 3 ? one(T) : T(0.5)
+            for i in eachindex(data)
+                delta = advanced[i] - data[i]
+                accum[i] += weight*delta
+                data[i] = stage == 4 ? anchor[i] + (one(T)/6)*accum[i] : anchor[i] + fraction*delta
             end
         end
         vertical_boundaries!(state,metrics)

@@ -136,8 +136,9 @@ function run_native_column(uam=MARS_REFERENCE_UAM; tables=nothing, longitude_deg
     stamp=cfg.start
     site=CartesianIndex(1,1)
     sources=global_sources_context(reshape([s],1,1))
+    work=native_vertical_workspace(s)
     while current<stop
-        dt=native_vertical!(s,stop-current;cfl=cfg.cfl)
+        dt=native_vertical!(s,stop-current;cfl=cfg.cfl,work)
         # native_vertical! already refreshed this site's eddy and rate coefficients.
         site_sources!(s,sources,site,tables,cfg,stamp,t,dt,season)
         sources.euv_initialized[]=true

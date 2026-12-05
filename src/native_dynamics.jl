@@ -85,9 +85,9 @@ Pressure and specific heats use the beginning-of-step state. The unit
 conversion and transport coefficients are evaluated both before and after
 vertical transport. The reference column disables ion advection.
 """
-function native_vertical!(s,remaining_seconds; cfl=0.7)
+function native_vertical!(s,remaining_seconds; cfl=0.7, work=native_vertical_workspace(s))
     signal,dt=_native_vertical_prepare!(s,remaining_seconds,cfl)
-    _native_vertical_advance!(s,dt,signal)
+    _native_vertical_advance!(s,dt,signal,work)
     _native_eddy!(s)
     native_output_rates!(s)
     dt
@@ -101,16 +101,28 @@ function _native_vertical_prepare!(s,remaining_seconds,cfl)
                     s.ion_velocity[k,3],s.dz,cfl,remaining_seconds,false)
 end
 
-function _native_vertical_advance!(s,dt,signal)
+function native_vertical_workspace(s)
+    h = length(s.z)
+    T = eltype(s.z)
+    return (; state=VerticalState(T,h,4), solver=VerticalWorkspace(T,h,4), tau=fill(T(1e9),h-4))
+end
+
+function _native_vertical_advance!(s,dt,signal,work)
     k=s.physical
     native_output_rates!(s)
     omega_cos=cosd(s.latitude_deg)*(2*Float64(π)/88775.0)
     m=VerticalMetrics(s.mass[1:8],s.z,s.gravity,s.dz,s.inv_radius[k],signal,
-        s.eddy[k],s.viscosity[k],s.meanmass[k],s.gamma[k],fill(1e9,length(k)),
+        s.eddy[k],s.viscosity[k],s.meanmass[k],s.gamma[k],work.tau,
         2.0,25.0,omega_cos^2,2*omega_cos,true,true,true,false,false)
-    next=VerticalState(log.(s.rho),log.(s.neutral[:,1:8]),copy(s.velocity),
-        copy(s.tn),log.(s.ions[:,1:4]),copy(s.ion_velocity),copy(s.species_w))
-    vertical_step!(next,m,dt)
+    next = work.state
+    next.logrho .= log.(s.rho)
+    @views next.logns .= log.(s.neutral[:,1:8])
+    @views next.logions .= log.(s.ions[:,1:4])
+    copyto!(next.velocity,s.velocity)
+    copyto!(next.temperature,s.tn)
+    copyto!(next.ion_velocity,s.ion_velocity)
+    copyto!(next.species_w,s.species_w)
+    vertical_step!(next,m,dt,work.solver)
     s.rho.=exp.(next.logrho)
     s.velocity.=next.velocity
     s.thermal.=next.temperature./s.unit

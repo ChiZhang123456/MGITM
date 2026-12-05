@@ -68,10 +68,14 @@ function global_vertical_prepare!(columns,remaining_seconds; cfl=0.7)
 end
 
 """Advance each altitude column for the common vertical/horizontal CFL timestep."""
-function global_vertical_advance!(columns,dt,prepared)
+function global_vertical_advance!(columns,dt,prepared,workspaces)
     0<dt<=prepared.dt || throw(ArgumentError("global step exceeds the vertical CFL limit"))
-    Threads.@threads for k in eachindex(columns)
-        _native_vertical_advance!(columns[k],dt,prepared.signal[k])
+    # A chunk owns its scratch for the whole loop, even if the task migrates.
+    Threads.@threads for slot in eachindex(workspaces)
+        work = workspaces[slot]
+        for k in slot:length(workspaces):length(columns)
+            _native_vertical_advance!(columns[k],dt,prepared.signal[k],work)
+        end
     end
     return columns
 end
